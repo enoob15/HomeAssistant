@@ -1,0 +1,303 @@
+blueprint:
+  name: Time-Based Motion Activated Lights
+  description: Turn on lights based on motion with different brightness levels for different times of day
+  domain: automation
+  input:
+    motion_sensor:
+      name: Motion Sensor
+      description: The motion sensor that triggers the lights
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+              device_class: motion
+    light_target:
+      name: Lights
+      description: The lights to control
+      selector:
+        target:
+          entity:
+            - domain: light
+    no_motion_wait:
+      name: Wait Time
+      description: Time to wait after motion stops before turning off lights
+      default: 300
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: seconds
+          mode: slider
+    transition_on:
+      name: Turn On Transition
+      description: Transition time when turning on lights
+      default: 4
+      selector:
+        number:
+          min: 0
+          max: 60
+          unit_of_measurement: seconds
+          mode: slider
+    transition_off:
+      name: Turn Off Transition
+      description: Transition time when turning off lights
+      default: 22
+      selector:
+        number:
+          min: 0
+          max: 60
+          unit_of_measurement: seconds
+          mode: slider
+    # Early Morning Period (e.g., 4 AM - 7 AM)
+    early_morning_enabled:
+      name: Enable Early Morning Period
+      description: Enable a custom early morning time period
+      default: true
+      selector:
+        boolean:
+    early_morning_start:
+      name: Early Morning Start Time
+      description: When the early morning period starts
+      default: "04:00:00"
+      selector:
+        time:
+    early_morning_end:
+      name: Early Morning End Time
+      description: When the early morning period ends
+      default: "07:00:00"
+      selector:
+        time:
+    early_morning_brightness:
+      name: Early Morning Brightness
+      description: Brightness percentage for early morning
+      default: 30
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+          mode: slider
+    early_morning_color_temp:
+      name: Early Morning Color Temperature (Optional)
+      description: Color temperature in mireds (leave at 0 to skip)
+      default: 400
+      selector:
+        number:
+          min: 0
+          max: 500
+          unit_of_measurement: mireds
+          mode: slider
+    # Daytime Period (e.g., 7 AM - 2 PM)
+    daytime_enabled:
+      name: Enable Daytime Period
+      description: Enable a custom daytime period
+      default: true
+      selector:
+        boolean:
+    daytime_start:
+      name: Daytime Start Time
+      description: When the daytime period starts
+      default: "07:00:00"
+      selector:
+        time:
+    daytime_end:
+      name: Daytime End Time
+      description: When the daytime period ends
+      default: "14:00:00"
+      selector:
+        time:
+    daytime_brightness:
+      name: Daytime Brightness
+      description: Brightness percentage for daytime
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+          mode: slider
+    daytime_color_temp:
+      name: Daytime Color Temperature (Optional)
+      description: Color temperature in mireds (leave at 0 to skip)
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 500
+          unit_of_measurement: mireds
+          mode: slider
+    # Evening Period (e.g., 2 PM - 10 PM)
+    evening_enabled:
+      name: Enable Evening Period
+      description: Enable a custom evening period
+      default: true
+      selector:
+        boolean:
+    evening_start:
+      name: Evening Start Time
+      description: When the evening period starts
+      default: "14:00:00"
+      selector:
+        time:
+    evening_end:
+      name: Evening End Time
+      description: When the evening period ends
+      default: "22:00:00"
+      selector:
+        time:
+    evening_brightness:
+      name: Evening Brightness
+      description: Brightness percentage for evening
+      default: 80
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+          mode: slider
+    evening_color_temp:
+      name: Evening Color Temperature (Optional)
+      description: Color temperature in mireds (leave at 0 to skip)
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 500
+          unit_of_measurement: mireds
+          mode: slider
+    # Night Period (Default - catches remaining time)
+    night_brightness:
+      name: Night Brightness
+      description: Brightness percentage for night (default for times not covered above)
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+          mode: slider
+    night_color_temp:
+      name: Night Color Temperature (Optional)
+      description: Color temperature in mireds (leave at 0 to skip)
+      default: 500
+      selector:
+        number:
+          min: 0
+          max: 500
+          unit_of_measurement: mireds
+          mode: slider
+
+mode: restart
+max_exceeded: silent
+
+trigger:
+  - platform: state
+    entity_id: !input motion_sensor
+    from: "off"
+    to: "on"
+
+action:
+  - choose:
+      # Early Morning Period
+      - conditions:
+          - "{{ early_morning_enabled }}"
+          - condition: time
+            after: !input early_morning_start
+            before: !input early_morning_end
+        sequence:
+          - choose:
+              - conditions: "{{ early_morning_color_temp > 0 }}"
+                sequence:
+                  - service: light.turn_on
+                    target: !input light_target
+                    data:
+                      brightness_pct: !input early_morning_brightness
+                      color_temp: !input early_morning_color_temp
+                      transition: !input transition_on
+            default:
+              - service: light.turn_on
+                target: !input light_target
+                data:
+                  brightness_pct: !input early_morning_brightness
+                  transition: !input transition_on
+      # Daytime Period
+      - conditions:
+          - "{{ daytime_enabled }}"
+          - condition: time
+            after: !input daytime_start
+            before: !input daytime_end
+        sequence:
+          - choose:
+              - conditions: "{{ daytime_color_temp > 0 }}"
+                sequence:
+                  - service: light.turn_on
+                    target: !input light_target
+                    data:
+                      brightness_pct: !input daytime_brightness
+                      color_temp: !input daytime_color_temp
+                      transition: !input transition_on
+            default:
+              - service: light.turn_on
+                target: !input light_target
+                data:
+                  brightness_pct: !input daytime_brightness
+                  transition: !input transition_on
+      # Evening Period
+      - conditions:
+          - "{{ evening_enabled }}"
+          - condition: time
+            after: !input evening_start
+            before: !input evening_end
+        sequence:
+          - choose:
+              - conditions: "{{ evening_color_temp > 0 }}"
+                sequence:
+                  - service: light.turn_on
+                    target: !input light_target
+                    data:
+                      brightness_pct: !input evening_brightness
+                      color_temp: !input evening_color_temp
+                      transition: !input transition_on
+            default:
+              - service: light.turn_on
+                target: !input light_target
+                data:
+                  brightness_pct: !input evening_brightness
+                  transition: !input transition_on
+    # Night Period (Default)
+    default:
+      - choose:
+          - conditions: "{{ night_color_temp > 0 }}"
+            sequence:
+              - service: light.turn_on
+                target: !input light_target
+                data:
+                  brightness_pct: !input night_brightness
+                  color_temp: !input night_color_temp
+                  transition: !input transition_on
+        default:
+          - service: light.turn_on
+            target: !input light_target
+            data:
+              brightness_pct: !input night_brightness
+              transition: !input transition_on
+  # Wait for motion to stop
+  - wait_for_trigger:
+      - platform: state
+        entity_id: !input motion_sensor
+        from: "on"
+        to: "off"
+    timeout:
+      hours: 0
+      minutes: 0
+      seconds: 0
+      milliseconds: 0
+    continue_on_timeout: true
+  # Wait the configured delay
+  - delay:
+      seconds: !input no_motion_wait
+  # Turn off the lights
+  - service: light.turn_off
+    target: !input light_target
+    data:
+      transition: !input transition_off
